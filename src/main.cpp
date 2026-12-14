@@ -4,7 +4,9 @@
 #include <Geode/modify/GJBaseGameLayer.hpp>
 #include <Geode/modify/LevelEditorLayer.hpp>
 #include <Geode/modify/PlayerObject.hpp>
+#include <eclipse.eclipse-menu/eclipse.hpp>
 
+using namespace eclipse;
 using namespace geode::prelude;
 
 class $modify(PEIEGJBaseGameLayer, GJBaseGameLayer) {
@@ -46,7 +48,14 @@ class $modify(PEIELevelEditorLayer, LevelEditorLayer) {
 
 class $modify(PEIEPlayerOject, PlayerObject) {
 	static void onModify(auto& self) {
-		(void)self.setHookPriorityPre("PlayerObject::activateStreak", Priority::Replace);
+		if (Loader::get()->isModLoaded("eclipse.eclipse-menu")) {
+			if (eclipse::config::getInternal<bool>("player.nowavetrailbehind", false)) {
+				(void)self.setHookPriorityAfterPost("PlayerObject::activateStreak", "eclipse.eclipse-menu");
+			}
+		}
+		else {
+			(void)self.setHookPriorityPre("PlayerObject::activateStreak", Priority::Replace);
+		}
 	}
 	
 	struct Fields {
@@ -62,11 +71,11 @@ class $modify(PEIEPlayerOject, PlayerObject) {
                     m_waveTrail->m_currentPoint = getPosition();
                     m_waveTrail->stopAllActions();
                     m_waveTrail->setOpacity(255);
-					#ifdef GEODE_IS_MACOS
-						m_waveTrail->resumeStroke();
-					#else
+					#ifdef GEODE_IS_WINDOWS
 						m_waveTrail->m_drawStreak = true;
 						m_waveTrail->updateStroke(0.0f);
+					#else
+						m_waveTrail->resumeStroke();
 					#endif
                 }
             }
@@ -92,7 +101,7 @@ class $modify(PEIEPlayerOject, PlayerObject) {
                 color = this->m_playerColor2;
             }
 		
-			#ifdef GEODE_IS_MACOS
+			#if defined(GEODE_IS_MACOS) || defined(GEODE_IS_ANDROID)
 				this->flashPlayer(0.3, 0.05, ccWHITE, ccWHITE); 
 			#else
 				this->m_flashMainColor = ccColor3B(255, 255, 255);
@@ -165,7 +174,7 @@ class $modify(PEIEPlayerOject, PlayerObject) {
 	void startDashing(DashRingObject* object) {
 		PlayerObject::startDashing(object);
 		if (GJBaseGameLayer::get()->m_isEditor && !m_isHidden) {
-			#ifdef GEODE_IS_MACOS
+			#if defined(GEODE_IS_MACOS) || defined(GEODE_IS_ANDROID)
 				this->flashPlayer(0.2, 0.1, ccWHITE, ccWHITE); 
 			#else
 				this->m_flashMainColor = ccColor3B(255, 255, 255);

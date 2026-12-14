@@ -1,5 +1,5 @@
 {
-	"geode": "6.0.0",
+	"geode": "6.1.0",
 	"gd": {
 		"win": "2.2091",
 		"android": "2.2091",
@@ -8,9 +8,15 @@
 	},
 	"id": "arram.player-effects-in-editor",
 	"name": "Player Effects in Editor",
-	"version": "v1.0.2",
+	"version": "v1.0.3",
 	"developer": "Arram",
 	"description": "For those who enjoy distractions",
+	"dependencies": {
+		"eclipse.eclipse-menu": {
+			"version": "1.10.0",
+			"required": false
+		}
+	},
 	"links": {
 		"source": "https://github.com/ArramEgg/Player-Effects-in-Editor"
 	},

@@ -1,3 +1,6 @@
+# 1.0.3
+- Fixed Eclipse removing the wave trail when "No Wave Trail Behind" hack is enabled
+
 # 1.0.2
 - Fixed funny wave trail behavior when using Wave Reimagined mod
 
