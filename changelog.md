@@ -1,3 +1,7 @@
+# 1.1.0
+- Added the ghost trail effect
+	- Currently, only works correctly in pre-2.2 style levels (will fix if needed)
+
 # 1.0.3
 - Fixed Eclipse removing the wave trail when "No Wave Trail Behind" hack is enabled
 

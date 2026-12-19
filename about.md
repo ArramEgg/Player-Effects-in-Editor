@@ -8,3 +8,4 @@ This mod adds the player effects that are normally entirely missing from editor 
 - Trail effect
 - Spider dash effect
 - Wave trail
+- Ghost trail effect

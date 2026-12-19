@@ -1,10 +1,12 @@
 #include <Geode/Geode.hpp>
 #include <Geode/binding/GJBaseGameLayer.hpp>
 #include <Geode/binding/PlayerObject.hpp>
+#include <Geode/modify/EffectGameObject.hpp>
 #include <Geode/modify/GJBaseGameLayer.hpp>
 #include <Geode/modify/LevelEditorLayer.hpp>
 #include <Geode/modify/PlayerObject.hpp>
 #include <eclipse.eclipse-menu/eclipse.hpp>
+#include <vector>
 
 using namespace eclipse;
 using namespace geode::prelude;
@@ -153,6 +155,7 @@ class $modify(PEIELevelEditorLayer, LevelEditorLayer) {
 
 class $modify(PEIEPlayerOject, PlayerObject) {
 	static void onModify(auto& self) {
+		(void)self.setHookPriorityPre("PlayerObject::toggleGhostEffect", Priority::First);
 		if (Loader::get()->isModLoaded("eclipse.eclipse-menu")) {
 			if (eclipse::config::getInternal<bool>("player.nowavetrailbehind", false)) {
 				(void)self.setHookPriorityAfterPost("PlayerObject::activateStreak", "eclipse.eclipse-menu");
@@ -292,6 +295,93 @@ class $modify(PEIEPlayerOject, PlayerObject) {
 			#endif
 		}
 	}
+	
+	void toggleGhostEffect(GhostType type) {
+		if (LevelEditorLayer::get()) {
+			if (this->m_ghostType == type) return;
+			this->m_ghostType = type;
+
+			if (this->m_ghostTrail != nullptr) {
+				// GhostTrailEffect::stopTrail inlined on Windows
+				#ifdef GEODE_IS_WINDOWS
+					// there's normally another "m_delegate" check branch right here, but it's straight up never touched so i'm ignoring it
+					this->m_ghostTrail->unscheduleAllSelectors();
+					this->m_ghostTrail->stopAllActions();
+					this->m_ghostTrail->removeMeAndCleanup();
+				#else
+					this->m_ghostTrail->stopTrail();
+				#endif
+				this->m_ghostTrail = nullptr;
+			}
+			
+			if (this->m_ghostType != GhostType::Enabled) return;
+			
+			if (this->m_iconSprite->getColor() == ccBLACK) {
+				GhostTrailEffect* ghostTrail = GhostTrailEffect::create();
+				this->m_ghostTrail = ghostTrail;
+				this->m_ghostTrail->m_playerObject = this;
+				this->m_ghostTrail->m_playerScale = this->m_vehicleSize;
+				this->m_ghostTrail->m_opacity = 200.0;
+				this->m_ghostTrail->m_color = ccBLACK;
+				
+				// GhostTrailEffect::runWithTarget inlined on Windows
+				#ifdef GEODE_IS_WINDOWS
+					// Delay (AKA "duration") time is completely unused right now, but I've decompiled it for the sake of having it anyways =D
+					this->m_ghostTrail->m_iconSprite = this->m_iconSprite;
+					this->m_ghostTrail->m_snapshotInterval = 0.05;
+					this->m_ghostTrail->m_fadeInterval = 0.4;
+					this->m_ghostTrail->m_ghostScale = 0.6;
+					this->m_ghostTrail->m_scaleTwice = false;
+					this->m_ghostTrail->schedule(schedule_selector(GhostTrailEffect::trailSnapshot), 0.05);
+					/*
+					// ALL of the commented code here is completely optimized out of Windows because it is just that useless
+					// iOS alternative: if (duration <= 0.0) return;
+					if (duration > 0.0) {
+						CCDelayTime* delay = CCDelayTime::create(duration);
+						CCCallFunc* removeCall = CCCallFunc::create(this->m_ghostTrail, callfunc_selector(GhostTrailEffect::stopTrail));
+						CCSequence* sequence = CCSequence::create(delay, removeCall);
+						this->m_ghostTrail->runAction(sequence);
+					}
+					*/
+				#else
+					this->m_ghostTrail->runWithTarget(m_iconSprite, 0.05, 0.4, 0.0, 0.6, false); // delay or "duration" is the 0.0 that doesn't get used in the game
+				#endif
+			}
+			else {
+				GhostTrailEffect* ghostTrail = GhostTrailEffect::create();
+				this->m_ghostTrail = ghostTrail;
+				this->m_ghostTrail->m_playerObject = this;
+				// GhostTrailEffect::doBlendAdditive inlined on Windows (surprise, surprise)
+				#ifdef GEODE_IS_WINDOWS
+					this->m_ghostTrail->m_blendFunc.src = GL_SRC_ALPHA;
+					this->m_ghostTrail->m_blendFunc.dst = GL_ONE;
+				#else
+					this->m_ghostTrail->doBlendAdditive();
+				#endif
+				this->m_ghostTrail->m_playerScale = this->m_vehicleSize;
+				this->m_ghostTrail->m_opacity = 200.0;
+				this->m_ghostTrail->m_color = this->m_playerColor1;
+				
+				// GhostTrailEffect::runWithTarget again
+				#ifdef GEODE_IS_WINDOWS
+					this->m_ghostTrail->m_iconSprite = this->m_iconSprite;
+					this->m_ghostTrail->m_snapshotInterval = 0.05;
+					this->m_ghostTrail->m_fadeInterval = 0.4;
+					this->m_ghostTrail->m_ghostScale = 0.6;
+					this->m_ghostTrail->m_scaleTwice = false;
+					this->m_ghostTrail->schedule(schedule_selector(GhostTrailEffect::trailSnapshot), 0.05);
+				#else
+					this->m_ghostTrail->runWithTarget(m_iconSprite, 0.05, 0.4, 0.0, 0.6, false);
+				#endif
+			}
+			auto objectLayer = GJBaseGameLayer::get()->m_objectLayer;
+			this->m_ghostTrail->m_objectLayer = objectLayer;
+			objectLayer->addChild(this->m_ghostTrail);
+		}
+		else {
+			PlayerObject::toggleGhostEffect(type);
+		}
+	} // pretty similar situation to the spider dash, though instead i'm literally only changing a pointer that caused a crash in the editor
 	
 	void update(float dt) {
         PlayerObject::update(dt);
