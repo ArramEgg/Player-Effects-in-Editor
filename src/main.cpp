@@ -9,7 +9,19 @@
 using namespace eclipse;
 using namespace geode::prelude;
 
+
 class $modify(PEIEGJBaseGameLayer, GJBaseGameLayer) {
+	struct Fields
+	{
+		std::vector<Ref<EffectGameObject>> triggers;
+	};
+	
+	bool init() {
+		if (!GJBaseGameLayer::init()) return false;
+		m_fields.self();
+		return true;
+	}
+	
     void createPlayer() {
         GJBaseGameLayer::createPlayer();
         if (m_player1) {
@@ -27,6 +39,99 @@ class $modify(PEIEGJBaseGameLayer, GJBaseGameLayer) {
             }
         }
     }
+	
+	
+	/*---------------------------------
+	The Part Where I Reinvent the Wheel
+	---------------------------------*/
+	// EffectGameObject::triggerObject() wasn't called for object 32 or 33 unless "Touch Triggered" was enabled so that's my reasoning for this trash
+	// It's relatively simple because I can't think of any levels using 2.2 mechanics on top of GhostTrail triggers off the top of my head
+	// Will expand upon in the future if that becomes an issue, but I think It'll be fine for now =P
+	
+	
+	void resetLevelVariables() {
+		GJBaseGameLayer::resetLevelVariables();
+		if (!this->m_objects) return;
+		if (!m_fields->triggers.empty()) {
+			m_fields->triggers.clear();
+		}
+	}
+	
+	void setupLevelStart(LevelSettingsObject* settings) {
+		GJBaseGameLayer::setupLevelStart(settings);
+		if (this->m_isEditor) {
+			populateArray();
+		}
+	}
+	
+	void update(float dt) {
+		GJBaseGameLayer::update(dt);
+		if (this->m_isEditor && this->m_playbackMode != PlaybackMode::Paused) {
+			checkTriggers();
+		}
+	}
+	
+	void populateArray() {
+		for (int i = 0; i < this->m_objects->count(); i++) {
+			auto object = static_cast<EffectGameObject*>(this->m_objects->objectAtIndex(i));
+			if (object->m_objectID == 32 || object->m_objectID == 33) {
+				if (!object->m_isTouchTriggered) {
+					m_fields->triggers.push_back(object);
+				}
+			}
+		}
+	}
+	
+	void checkTriggers() {
+		if (this->m_player1) {
+			for (auto i = m_fields->triggers.begin(); i != m_fields->triggers.end();) {
+				auto& obj = *i;
+				float triX = obj->getRealPosition().x;
+				bool p1Passed = triX < this->m_player1->getRealPosition().x;
+				bool p2Passed = triX < this->m_player2->getRealPosition().x;
+				
+				if (p1Passed || p2Passed) {
+					if (obj->m_objectID == 32) {
+						this->m_player1->toggleGhostEffect(GhostType::Enabled);
+						if (this->m_gameState.m_isDualMode) {
+							this->m_player2->toggleGhostEffect(GhostType::Enabled);
+						}
+					}
+					else {
+						this->m_player1->toggleGhostEffect(GhostType::Disabled);
+						if (this->m_gameState.m_isDualMode) {
+							this->m_player2->toggleGhostEffect(GhostType::Disabled);
+						}
+					}
+					i = m_fields->triggers.erase(i);
+				}
+				else {
+					++i;
+				}
+			}
+		}
+	}
+};
+
+
+class $modify(PEIEEffectGameObject, EffectGameObject) {
+	void triggerObject(GJBaseGameLayer* layer, int uniqueID, std::vector<int> const* remapKeys) {
+		EffectGameObject::triggerObject(layer, uniqueID, remapKeys);
+		if (LevelEditorLayer::get()) {
+			if (this->m_objectID == 32) {
+				layer->m_player1->toggleGhostEffect(GhostType::Enabled);
+				if (layer->m_gameState.m_isDualMode) {
+					layer->m_player2->toggleGhostEffect(GhostType::Enabled);
+				}
+			}
+			if (this->m_objectID == 33) {
+				layer->m_player1->toggleGhostEffect(GhostType::Disabled);
+				if (layer->m_gameState.m_isDualMode) {
+					layer->m_player2->toggleGhostEffect(GhostType::Disabled);
+				}
+			}
+		}
+	} // this handles "Touch Triggered" objects only. see the class above for everything else x_X
 };
 
 
